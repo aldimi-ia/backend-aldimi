@@ -25,12 +25,15 @@ class ChatService:
             cursor.close()
             return total
         except Exception as e:
-            print(f"⚠️ No se pudo contar los pacientes para el prompt: {e}")
+            print(f"[WARN] No se pudo contar los pacientes para el prompt: {e}")
             return 0
         finally:
             conn.close()
 
-    def responder_con_contexto(self, session_id: str, mensaje_usuario: str, usuario_tipo: str) -> str:
+    def responder_con_contexto(
+        self, session_id: str, mensaje_usuario: str, usuario_tipo: str,
+        usuario_nombre: str = "Voluntario ALDIMI",
+    ) -> str:
         """
         Responde las consultas aplicando restricciones estrictas según el rol del usuario
         Roles válidos: 'Voluntario', 'Padres de Familia', 'Administrador', 'Personal de apoyo'
@@ -101,7 +104,7 @@ class ChatService:
         historial = self.obtener_historial_contexto(session_id)
         
         # Guardamos la entrada del usuario
-        self.guardar_mensaje(session_id, "user", mensaje_usuario)
+        self.guardar_mensaje(session_id, "user", mensaje_usuario, usuario_tipo, usuario_nombre)
         
         # Consolidamos los mensajes para Groq
         mensajes_completos = [system_prompt] + historial + [{"role": "user", "content": mensaje_usuario}]
@@ -115,11 +118,11 @@ class ChatService:
             respuesta_bot = completions.choices[0].message.content
             
             # Guardamos la respuesta del asistente en MongoDB
-            self.guardar_mensaje(session_id, "assistant", respuesta_bot)
+            self.guardar_mensaje(session_id, "assistant", respuesta_bot, usuario_tipo, usuario_nombre)
             return respuesta_bot
 
         except Exception as e:
-            print(f"❌ Error al procesar la solicitud en el motor de IA: {e}")
+            print(f"[ERROR] Error al procesar la solicitud en el motor de IA: {e}")
             return "Lo siento, en este momento tengo problemas para conectar con mi motor de lenguaje. Por favor intenta de nuevo."
         
     def obtener_historial_contexto(self, session_id: str):
@@ -140,23 +143,81 @@ class ChatService:
                     })
                 return historial
             except Exception as e:
-                print(f"⚠️ Error al recuperar historial de MongoDB: {e}")
+                print(f"[WARN] Error al recuperar historial de MongoDB: {e}")
                 return []
 
-    def guardar_mensaje(self, session_id: str, role: str, content: str):
-        """
-        Guarda un nuevo mensaje en MongoDB usando history_collection
-        """
+    def guardar_mensaje(
+        self, session_id: str, role: str, content: str,
+        usuario_tipo: str | None = None, usuario_nombre: str | None = None,
+    ):
         if self.history_collection is None:
             return
         from datetime import datetime, timezone
         try:
-            # 💡 Cambiado de self.chat_logs a self.history_collection
-            self.history_collection.insert_one({
+            doc = {
                 "session_id": session_id,
                 "role": role,
                 "content": content,
-                "timestamp": datetime.now(timezone.utc)
-            })
+                "timestamp": datetime.now(timezone.utc),
+            }
+            if usuario_tipo:
+                doc["usuario_tipo"] = usuario_tipo
+            if usuario_nombre:
+                doc["usuario_nombre"] = usuario_nombre
+            self.history_collection.insert_one(doc)
         except Exception as e:
-            print(f"⚠️ Error al guardar mensaje en MongoDB: {e}")
+            print(f"[WARN] Error al guardar mensaje en MongoDB: {e}")
+
+    def listar_sesiones(self, limit: int = 30) -> list:
+        if self.history_collection is None:
+            return []
+        try:
+            pipeline = [
+                {"$sort": {"timestamp": -1}},
+                {"$group": {
+                    "_id": "$session_id",
+                    "last_message": {"$first": "$content"},
+                    "last_role": {"$first": "$role"},
+                    "last_ts": {"$first": "$timestamp"},
+                    "usuario_tipo": {"$first": "$usuario_tipo"},
+                    "usuario_nombre": {"$first": "$usuario_nombre"},
+                    "message_count": {"$sum": 1},
+                }},
+                {"$sort": {"last_ts": -1}},
+                {"$limit": limit},
+            ]
+            out = []
+            for doc in self.history_collection.aggregate(pipeline):
+                ts = doc.get("last_ts")
+                out.append({
+                    "session_id": doc["_id"],
+                    "last_message": (doc.get("last_message") or "")[:120],
+                    "message_count": doc.get("message_count", 0),
+                    "usuario_tipo": doc.get("usuario_tipo"),
+                    "usuario_nombre": doc.get("usuario_nombre"),
+                    "last_ts": ts.isoformat() if ts else None,
+                })
+            return out
+        except Exception as e:
+            print(f"[WARN] Error al listar sesiones: {e}")
+            return []
+
+    def obtener_historial_detallado(self, session_id: str) -> list:
+        if self.history_collection is None:
+            return []
+        try:
+            logs = self.history_collection.find({"session_id": session_id}).sort("timestamp", 1)
+            result = []
+            for log in logs:
+                ts = log.get("timestamp")
+                result.append({
+                    "role": log.get("role"),
+                    "content": log.get("content"),
+                    "usuario_tipo": log.get("usuario_tipo"),
+                    "usuario_nombre": log.get("usuario_nombre"),
+                    "timestamp": ts.isoformat() if ts else None,
+                })
+            return result
+        except Exception as e:
+            print(f"[WARN] Error al recuperar historial detallado: {e}")
+            return []

@@ -1,0 +1,42 @@
+# ALDIMI-Assist — PostgreSQL + MongoDB
+# Uso: docker compose up -d
+# Credenciales alineadas con .env del backend
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aldimi-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mimisolmiremidodoremisolresidola
+      POSTGRES_DB: aldimi_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - aldimi_pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d aldimi_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    container_name: aldimi-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - aldimi_mongo_data:/data/db
+      - ./docker/mongo/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  aldimi_pg_data:
+  aldimi_mongo_data:

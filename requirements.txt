@@ -5,3 +5,5 @@ pymongo
 psycopg2-binary
 openai
 python-dotenv
+httpx
+python-multipart

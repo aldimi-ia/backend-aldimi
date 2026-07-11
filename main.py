@@ -1,9 +1,10 @@
+# -*- coding: utf-8 -*-
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Importamos los routers que creamos en la fase anterior
-from routers import chat_router, data_router
+from routers import chat_router, data_router, ocr_router
 
 # Inicializamos la aplicación de FastAPI con metadatos para tu presentación
 app = FastAPI(
@@ -30,6 +31,7 @@ app.add_middleware(
 # =========================================================================
 app.include_router(chat_router.router)
 app.include_router(data_router.router)
+app.include_router(ocr_router.router)
 
 # =========================================================================
 # ENDPOINT DE CONTROL / HEALTH CHECK
@@ -45,4 +47,4 @@ def root():
 
 # Código para permitir la ejecución directa con 'python main.py' si se desea
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=8080, reload=True)

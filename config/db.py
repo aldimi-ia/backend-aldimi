@@ -22,7 +22,7 @@ def get_postgres_conn():
         conn = psycopg2.connect(POSTGRES_URL)
         return conn
     except Exception as e:
-        print(f"❌ Error crítico al conectar con PostgreSQL: {e}")
+        print(f"[WARN] Error al conectar con PostgreSQL: {e}")
         return None
 
 # =========================================================================
@@ -37,7 +37,7 @@ try:
     
     # Forzar una consulta simple para verificar si el servicio de Mongo está corriendo
     mongo_client.server_info()
-    print("✅ Conexión exitosa a MongoDB (aldimi_nlp_db).")
+    print("[OK] Conexion exitosa a MongoDB (aldimi_nlp_db).")
 except Exception as e:
-    print(f"❌ Error crítico al conectar con MongoDB: {e}")
+    print(f"[ERROR] Error al conectar con MongoDB: {e}")
     db_mongo = None

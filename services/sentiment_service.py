@@ -49,7 +49,7 @@ class SentimentService:
             return resultado_parseado
 
         except Exception as e:
-            print(f"❌ Error en SentimentService: {e}")
+            print(f"[ERROR] Error en SentimentService: {e}")
             # Retornamos un valor por defecto seguro en caso de que la API de Groq falle
             return {
                 "sentimiento": "Neutral",
